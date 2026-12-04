@@ -3,7 +3,8 @@
 import { useState, useEffect } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
-import { ChevronRight, Heart, Star, ShoppingCart, ArrowRight } from 'lucide-react'
+import { useRouter } from 'next/navigation'
+import { ChevronRight, Heart, Star, ShoppingCart, ArrowRight, ShoppingBag } from 'lucide-react'
 import { useCartStore } from '@/lib/store/cartStore'
 import { useWishlist } from '@/lib/hooks/useWishlist'
 import type { Category, Product } from '@/types'
@@ -23,8 +24,9 @@ export default function CashewStoreSection({
   products,
 }: CashewStoreSectionProps) {
   const [selectedWeights, setSelectedWeights] = useState<Record<string, string>>({})
-  const { addItem } = useCartStore()
+  const { addItem, buyNow } = useCartStore()
   const { toggle, hasItem } = useWishlist()
+  const router = useRouter()
   
   const [mounted, setMounted] = useState(false)
   useEffect(() => {
@@ -42,8 +44,12 @@ export default function CashewStoreSection({
     addItem(product)
     toast.success(`Added ${product.name} (${chosenWeight}) to Cart!`, {
       style: { background: '#8B0000', color: '#fff', borderRadius: '12px' },
-      icon: '🛒',
     })
+  }
+
+  const handleBuyNow = (product: Product) => {
+    buyNow(product)
+    router.push('/checkout?mode=buy_now')
   }
 
   return (
@@ -210,13 +216,22 @@ export default function CashewStoreSection({
                         </div>
                       </div>
 
-                      <button
-                        onClick={() => handleAddToCart(product)}
-                        className="w-full mt-2 bg-[#A61919] hover:bg-[#8B0000] text-white font-extrabold text-[9px] sm:text-[11px] uppercase tracking-wider py-2 sm:py-2.5 rounded-full flex items-center justify-center gap-1.5 transition-all duration-200 shadow-sm hover:shadow-md"
-                      >
-                        <span>ADD TO CART</span>
-                        <ShoppingCart className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-                      </button>
+                      <div className="space-y-1.5 mt-2">
+                        <button
+                          onClick={() => handleAddToCart(product)}
+                          className="w-full bg-white border border-[#A61919] text-[#A61919] hover:bg-[#FFF8F0] font-extrabold text-[9px] sm:text-[11px] uppercase tracking-wider py-2 rounded-full flex items-center justify-center gap-1.5 transition-all duration-200"
+                        >
+                          <span>ADD TO CART</span>
+                          <ShoppingCart className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                        </button>
+                        <button
+                          onClick={() => handleBuyNow(product)}
+                          className="w-full bg-[#A61919] hover:bg-[#8B0000] text-white font-extrabold text-[9px] sm:text-[11px] uppercase tracking-wider py-2 rounded-full flex items-center justify-center gap-1.5 transition-all duration-200 shadow-sm hover:shadow-md"
+                        >
+                          <ShoppingBag className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                          <span>BUY NOW</span>
+                        </button>
+                      </div>
                     </div>
                   </div>
                 )

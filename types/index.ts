@@ -42,20 +42,33 @@ export interface CartItem {
   variant: ProductVariant | null
   quantity: number
   price: number
+  selected?: boolean
 }
 
 export interface CartState {
   items: CartItem[]
+  buyNowItem: CartItem | null
+  checkoutMode: 'cart' | 'buy_now' | null
   isOpen: boolean
   addItem: (product: Product, variant?: ProductVariant, quantity?: number) => void
+  buyNow: (product: Product, variant?: ProductVariant, quantity?: number) => void
+  clearBuyNow: () => void
+  setCheckoutMode: (mode: 'cart' | 'buy_now' | null) => void
+  toggleItemSelection: (id: string) => void
+  selectAllItems: (selected: boolean) => void
   removeItem: (id: string) => void
   updateQuantity: (id: string, quantity: number) => void
+  syncItemPrices: (priceMap: Record<string, number>) => void
   clearCart: () => void
+  completeCheckout: () => void
   toggleCart: () => void
   openCart: () => void
   closeCart: () => void
   getTotalItems: () => number
   getTotalPrice: () => number
+  getSelectedItems: () => CartItem[]
+  getSelectedTotalItems: () => number
+  getSelectedTotalPrice: () => number
 }
 
 export interface WishlistState {

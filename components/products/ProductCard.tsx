@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { motion } from 'framer-motion'
-import { ShoppingCart, Heart, Star, Flame, Leaf } from 'lucide-react'
+import { ShoppingCart, ShoppingBag, Heart, Star } from 'lucide-react'
 import { Product } from '@/types'
 import { formatPrice, calculateDiscount } from '@/lib/utils/formatPrice'
 import { useCart } from '@/lib/hooks/useCart'
@@ -16,7 +16,7 @@ interface ProductCardProps {
 }
 
 export default function ProductCard({ product, index = 0 }: ProductCardProps) {
-  const { addToCart } = useCart()
+  const { addToCart, buyNowProduct } = useCart()
   const { hasItem, toggle } = useWishlist()
   
   const [mounted, setMounted] = useState(false)
@@ -48,6 +48,23 @@ export default function ProductCard({ product, index = 0 }: ProductCardProps) {
           </span>
         )}
       </div>
+
+      {/* Wishlist Button in Top Right */}
+      <button
+        onClick={(e) => {
+          e.preventDefault()
+          e.stopPropagation()
+          toggle(product.id, product.name)
+        }}
+        className={`absolute top-3 right-3 z-10 w-8 h-8 rounded-full border flex items-center justify-center transition-colors shadow-sm backdrop-blur-sm ${
+          isWishlisted
+            ? 'bg-red-50/95 border-[#B91C1C]/35 text-[#B91C1C]'
+            : 'bg-white/90 border-[#EFE7DD] text-gray-400 hover:bg-[#FFF8F0] hover:text-[#B91C1C]'
+        }`}
+        aria-label={isWishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
+      >
+        <Heart className={`w-4 h-4 ${isWishlisted ? 'fill-[#B91C1C]' : ''}`} />
+      </button>
 
       {/* Product Image */}
       <Link href={`/products/${product.slug}`} className="block relative bg-[#FAF9F6] aspect-square overflow-hidden">
@@ -136,36 +153,34 @@ export default function ProductCard({ product, index = 0 }: ProductCardProps) {
           </div>
 
           {/* Buttons Row */}
-          <div className="flex items-center gap-1.5">
+          <div className="space-y-1.5">
             <button
               onClick={() => addToCart(product)}
               disabled={product.stock_quantity === 0 && product.track_inventory}
-              className={`flex-1 py-2 px-2 sm:px-3 rounded-xl text-[10px] sm:text-xs font-black tracking-wider uppercase transition-colors flex items-center justify-center gap-1 sm:gap-1.5 ${
+              className={`w-full py-2 px-3 rounded-xl text-[10px] sm:text-xs font-black tracking-wider uppercase transition-colors flex items-center justify-center gap-1.5 border ${
                 product.stock_quantity === 0 && product.track_inventory
-                  ? 'bg-gray-105 text-gray-400 cursor-not-allowed border border-gray-100'
-                  : 'bg-[#7F1D1D] hover:bg-[#B91C1C] text-white shadow-sm'
+                  ? 'bg-gray-100 text-gray-400 cursor-not-allowed border-gray-200'
+                  : 'bg-white border-[#7F1D1D] text-[#7F1D1D] hover:bg-[#FFF8F0]'
               }`}
               id={`add-to-cart-${product.id}`}
             >
-              <ShoppingCart className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-              <span className="hidden sm:inline">Add to </span>
-              <span>Cart</span>
+              <ShoppingCart className="w-3.5 h-3.5" />
+              <span className="sm:hidden">Cart</span>
+              <span className="hidden sm:inline">Add to Cart</span>
             </button>
 
-            {/* Wishlist Icon Button */}
             <button
-              onClick={(e) => {
-                e.preventDefault()
-                toggle(product.id, product.name)
-              }}
-              className={`p-2 rounded-xl border flex items-center justify-center transition-colors ${
-                isWishlisted
-                  ? 'bg-red-50 border-[#B91C1C]/35 text-[#B91C1C]'
-                  : 'bg-white border-[#EFE7DD] text-gray-400 hover:bg-[#FFF8F0] hover:text-[#B91C1C]'
+              onClick={() => buyNowProduct(product)}
+              disabled={product.stock_quantity === 0 && product.track_inventory}
+              className={`w-full py-2 px-3 rounded-xl text-[10px] sm:text-xs font-black tracking-wider uppercase transition-colors flex items-center justify-center gap-1.5 ${
+                product.stock_quantity === 0 && product.track_inventory
+                  ? 'bg-gray-100 text-gray-400 cursor-not-allowed border border-gray-200'
+                  : 'bg-[#B91C1C] hover:bg-[#7F1D1D] text-white shadow-sm'
               }`}
-              aria-label={isWishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
+              id={`buy-now-${product.id}`}
             >
-              <Heart className={`w-3.5 h-3.5 ${isWishlisted ? 'fill-[#B91C1C]' : ''}`} />
+              <ShoppingBag className="w-3.5 h-3.5" />
+              <span>Buy Now</span>
             </button>
           </div>
         </div>

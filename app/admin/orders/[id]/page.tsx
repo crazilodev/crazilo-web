@@ -62,6 +62,7 @@ interface OrderDetail {
   shipping_amount: number
   tax_amount: number
   total_amount: number
+  cod_upfront_amount?: number
   coupon_code: string | null
   coupon_id: string | null
   payment_method: string
@@ -390,10 +391,28 @@ export default function AdminOrderDetailPage({ params }: Props) {
                   <span>Taxes (GST)</span>
                   <span className="font-semibold text-gray-800">{formatPrice(order.tax_amount)}</span>
                 </div>
+                {order.payment_method === 'cod' && Number(order.cod_upfront_amount || 0) > 0 && (
+                  <div className="flex justify-between">
+                    <span>COD Upfront Charge</span>
+                    <span className="font-semibold text-amber-700">+{formatPrice(Number(order.cod_upfront_amount))}</span>
+                  </div>
+                )}
                 <div className="flex justify-between border-t border-dashed border-gray-150 pt-3 text-sm text-gray-900 font-bold">
                   <span className="text-brand-red">Grand Total</span>
                   <span className="text-brand-red text-base">{formatPrice(order.total_amount)}</span>
                 </div>
+                {order.payment_method === 'cod' && Number(order.cod_upfront_amount || 0) > 0 && (
+                  <div className="mt-2 pt-2.5 border-t border-gray-100 space-y-1.5">
+                    <div className="flex justify-between text-emerald-700 font-semibold">
+                      <span>COD Upfront Paid (Online)</span>
+                      <span>{formatPrice(Number(order.cod_upfront_amount))}</span>
+                    </div>
+                    <div className="flex justify-between text-amber-700 font-bold">
+                      <span>Cash Due on Delivery</span>
+                      <span>{formatPrice(Math.max(0, order.total_amount - Number(order.cod_upfront_amount)))}</span>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
 

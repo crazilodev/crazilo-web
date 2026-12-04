@@ -35,6 +35,7 @@ export type Database = {
           footer_description: string | null
           free_shipping_threshold: number
           shipping_fee: number
+          cod_upfront_charge: number
           currency_code: string
           instagram_url: string | null
           facebook_url: string | null
@@ -58,6 +59,7 @@ export type Database = {
           footer_description?: string | null
           free_shipping_threshold?: number
           shipping_fee?: number
+          cod_upfront_charge?: number
           currency_code?: string
           instagram_url?: string | null
           facebook_url?: string | null
@@ -81,6 +83,7 @@ export type Database = {
           footer_description?: string | null
           free_shipping_threshold?: number
           shipping_fee?: number
+          cod_upfront_charge?: number
           currency_code?: string
           instagram_url?: string | null
           facebook_url?: string | null
@@ -645,6 +648,7 @@ export type Database = {
           shipping_amount: number
           tax_amount: number
           total_amount: number
+          cod_upfront_amount: number
           coupon_code: string | null
           coupon_id: string | null
           status: Database['public']['Enums']['order_status']
@@ -673,6 +677,7 @@ export type Database = {
           shipping_amount?: number
           tax_amount?: number
           total_amount: number
+          cod_upfront_amount?: number
           coupon_code?: string | null
           coupon_id?: string | null
           status?: Database['public']['Enums']['order_status']
@@ -701,6 +706,7 @@ export type Database = {
           shipping_amount?: number
           tax_amount?: number
           total_amount?: number
+          cod_upfront_amount?: number
           coupon_code?: string | null
           coupon_id?: string | null
           status?: Database['public']['Enums']['order_status']
