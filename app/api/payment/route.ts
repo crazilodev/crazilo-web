@@ -48,7 +48,7 @@ export async function POST(request: Request) {
       // Fallback: direct table query
       let query = supabaseAdmin
         .from('orders')
-        .select('id, order_number, user_id, total_amount, status, payment_status, payment_method, shipping_address')
+        .select('id, order_number, user_id, total_amount, cod_upfront_amount, status, payment_status, payment_method, payment_id, shipping_address')
         .eq('id', order_id)
 
       if (user) {
@@ -62,26 +62,31 @@ export async function POST(request: Request) {
       if (orderError || !order) {
         return NextResponse.json({ error: 'Order not found' }, { status: 404 })
       }
-      if (order.payment_method !== 'online') {
-        return NextResponse.json({ error: 'Order is not an online payment order' }, { status: 400 })
+      const isCodUpfront = order.payment_method === 'cod' && Number((order as any).cod_upfront_amount || 0) > 0
+      if (order.payment_method !== 'online' && !isCodUpfront) {
+        return NextResponse.json({ error: 'Order does not require online payment' }, { status: 400 })
       }
-      if (order.payment_status === 'paid') {
+      if (order.payment_status === 'paid' || (isCodUpfront && order.payment_id && order.status !== 'pending')) {
         return NextResponse.json({ error: 'Order is already paid' }, { status: 409 })
       }
       if (order.status !== 'pending' || order.payment_status !== 'pending') {
         return NextResponse.json({ error: 'Order is not payable' }, { status: 409 })
       }
 
+      const payableAmount = isCodUpfront
+        ? Number((order as any).cod_upfront_amount)
+        : Number(order.total_amount)
+
       await supabaseAdmin.from('payment_transactions').insert({
         order_id: order.id,
         txnid,
-        amount: Number(order.total_amount).toFixed(2),
+        amount: payableAmount.toFixed(2),
         status: 'initiated',
       })
 
       orderInfo = {
         order_number: order.order_number,
-        amount: Number(order.total_amount).toFixed(2),
+        amount: payableAmount.toFixed(2),
         shipping_address: order.shipping_address,
       }
     }

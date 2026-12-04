@@ -1,19 +1,43 @@
 'use client'
 
 import { motion, AnimatePresence } from 'framer-motion'
-import { X, ShoppingBag, ArrowRight, Trash2 } from 'lucide-react'
+import { X, ShoppingBag, ArrowRight, Trash2, Check } from 'lucide-react'
 import Link from 'next/link'
 import Image from 'next/image'
+import { useRouter } from 'next/navigation'
 import { useCartStore } from '@/lib/store/cartStore'
 import { formatPrice } from '@/lib/utils/formatPrice'
 import Button from '@/components/ui/Button'
 import { useShippingSettings } from '@/lib/hooks/useShippingSettings'
+import { useSyncCartPrices } from '@/lib/hooks/useSyncCartPrices'
 
 export default function CartDrawer() {
-  const { items, isOpen, closeCart, removeItem, updateQuantity, getTotalPrice, clearCart } =
-    useCartStore()
+  const router = useRouter()
+  const {
+    items,
+    isOpen,
+    closeCart,
+    removeItem,
+    updateQuantity,
+    toggleItemSelection,
+    selectAllItems,
+    getSelectedItems,
+    getSelectedTotalPrice,
+    setCheckoutMode,
+    clearCart,
+  } = useCartStore()
   const { remainingForFreeShipping, progressPercentage, isFreeShipping } = useShippingSettings()
-  const totalPrice = getTotalPrice()
+  useSyncCartPrices()
+  const selectedItems = getSelectedItems()
+  const allSelected = items.length > 0 && selectedItems.length === items.length
+  const totalPrice = getSelectedTotalPrice()
+
+  const handleCheckout = () => {
+    if (selectedItems.length === 0) return
+    setCheckoutMode('cart')
+    closeCart()
+    router.push('/checkout')
+  }
 
   return (
     <AnimatePresence>
@@ -85,16 +109,48 @@ export default function CartDrawer() {
                 </div>
               ) : (
                 <div className="space-y-1 px-4">
+                  <div className="flex items-center justify-between px-1 pb-2">
+                    <button
+                      type="button"
+                      onClick={() => selectAllItems(!allSelected)}
+                      className="flex items-center gap-2 text-xs font-semibold text-gray-700 hover:text-brand-red transition-colors"
+                    >
+                      <span
+                        className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${
+                          allSelected
+                            ? 'bg-[#B91C1C] border-[#B91C1C] text-white'
+                            : 'bg-white border-gray-300'
+                        }`}
+                      >
+                        {allSelected && <Check className="w-3 h-3 stroke-[3]" />}
+                      </span>
+                      <span>Select All ({selectedItems.length}/{items.length})</span>
+                    </button>
+                  </div>
                   <AnimatePresence mode="popLayout">
-                    {items.map((item) => (
+                    {items.map((item) => {
+                      const isSelected = item.selected !== false
+                      return (
                       <motion.div
                         key={item.id}
                         layout
                         initial={{ opacity: 0, x: 20 }}
-                        animate={{ opacity: 1, x: 0 }}
+                        animate={{ opacity: isSelected ? 1 : 0.6, x: 0 }}
                         exit={{ opacity: 0, x: -20, height: 0 }}
-                        className="flex items-center gap-3 p-3 rounded-2xl bg-gray-50 hover:bg-gray-100 transition-colors"
+                        className="flex items-center gap-2.5 p-3 rounded-2xl bg-gray-50 hover:bg-gray-100 transition-colors"
                       >
+                        <button
+                          type="button"
+                          onClick={() => toggleItemSelection(item.id)}
+                          aria-label={isSelected ? `Deselect ${item.product.name}` : `Select ${item.product.name}`}
+                          className={`w-4 h-4 rounded border flex-shrink-0 flex items-center justify-center transition-colors ${
+                            isSelected
+                              ? 'bg-[#B91C1C] border-[#B91C1C] text-white'
+                              : 'bg-white border-gray-300 hover:border-[#B91C1C]'
+                          }`}
+                        >
+                          {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
+                        </button>
                         {/* Image */}
                         <div className="w-16 h-16 rounded-xl overflow-hidden flex-shrink-0 bg-white border border-gray-100">
                           {item.product.thumbnail_url ? (
@@ -150,7 +206,8 @@ export default function CartDrawer() {
                           </button>
                         </div>
                       </motion.div>
-                    ))}
+                      )
+                    })}
                   </AnimatePresence>
                 </div>
               )}
@@ -184,7 +241,9 @@ export default function CartDrawer() {
 
                 {/* Total */}
                 <div className="flex items-center justify-between">
-                  <span className="text-gray-600 font-medium">Subtotal</span>
+                  <span className="text-gray-600 font-medium">
+                    Subtotal ({selectedItems.length} {selectedItems.length === 1 ? 'item' : 'items'})
+                  </span>
                   <span className="text-xl font-bold text-gray-900">{formatPrice(totalPrice)}</span>
                 </div>
                 <p className="text-xs text-gray-400">Shipping & taxes calculated at checkout</p>
@@ -195,12 +254,16 @@ export default function CartDrawer() {
                       View Cart
                     </Button>
                   </Link>
-                  <Link href="/checkout" onClick={closeCart}>
-                    <Button variant="primary" size="md" fullWidth>
-                      Checkout
-                      <ArrowRight className="w-4 h-4" />
-                    </Button>
-                  </Link>
+                  <Button
+                    onClick={handleCheckout}
+                    disabled={selectedItems.length === 0}
+                    variant="primary"
+                    size="md"
+                    fullWidth
+                  >
+                    Checkout ({selectedItems.length})
+                    <ArrowRight className="w-4 h-4" />
+                  </Button>
                 </div>
               </div>
             )}

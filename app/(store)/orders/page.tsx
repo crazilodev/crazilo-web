@@ -30,11 +30,11 @@ function OrdersPageContent() {
   const paidOrder = searchParams.get('paid')
   const paymentState = searchParams.get('payment')
   const successOrder = searchParams.get('success') || paidOrder
-  const clearCart = useCartStore((s) => s.clearCart)
+  const completeCheckout = useCartStore((s) => s.completeCheckout)
 
   useEffect(() => {
-    if (paidOrder || successOrder) clearCart()
-  }, [paidOrder, successOrder, clearCart])
+    if (paidOrder || successOrder) completeCheckout()
+  }, [paidOrder, successOrder, completeCheckout])
 
   useEffect(() => {
     const fetchOrders = async () => {

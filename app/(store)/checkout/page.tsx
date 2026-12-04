@@ -1,25 +1,38 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useEffect, useState, Suspense } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { MapPin, CreditCard, CheckCircle, ArrowRight, ShoppingBag } from 'lucide-react'
+import { MapPin, CreditCard, CheckCircle, ArrowRight, Zap, ShieldCheck, Truck } from 'lucide-react'
 import { useCartStore } from '@/lib/store/cartStore'
 import { createClient } from '@/lib/supabase/client'
 import { formatPrice } from '@/lib/utils/formatPrice'
 import { orderSchema, OrderFormData } from '@/lib/validations/orderSchema'
 import Button from '@/components/ui/Button'
+import Modal from '@/components/ui/Modal'
 import { useShippingSettings } from '@/lib/hooks/useShippingSettings'
+import { useSyncCartPrices } from '@/lib/hooks/useSyncCartPrices'
 import Input from '@/components/ui/Input'
 import Image from 'next/image'
 import toast from 'react-hot-toast'
 
-export default function CheckoutPage() {
+function CheckoutPageContent() {
   const router = useRouter()
-  const { items, getTotalPrice, clearCart } = useCartStore()
+  const searchParams = useSearchParams()
+  const modeParam = searchParams.get('mode')
+  const {
+    items,
+    buyNowItem,
+    getSelectedItems,
+    setCheckoutMode,
+    completeCheckout,
+  } = useCartStore()
+  const [hydrated, setHydrated] = useState(false)
   const [loading, setLoading] = useState(false)
+  const [showCodModal, setShowCodModal] = useState(false)
+  const [pendingFormData, setPendingFormData] = useState<OrderFormData | null>(null)
   const [currentUser, setCurrentUser] = useState<any>(null)
   const [confirmedOrder, setConfirmedOrder] = useState<{
     orderNumber: string
@@ -29,10 +42,18 @@ export default function CheckoutPage() {
     items: any[]
     paymentMethod: string
   } | null>(null)
-  const totalPrice = getTotalPrice()
-  const { calculateShipping } = useShippingSettings()
+
+  const isBuyNow = modeParam === 'buy_now' && Boolean(buyNowItem)
+  const checkoutItems = isBuyNow && buyNowItem ? [buyNowItem] : getSelectedItems()
+  const totalPrice = checkoutItems.reduce((sum, item) => sum + item.price * item.quantity, 0)
+  const { calculateShipping, calculateCodUpfront, codUpfrontCharge } = useShippingSettings()
+  useSyncCartPrices()
   const shipping = calculateShipping(totalPrice)
-  const grandTotal = totalPrice + shipping
+  const baseTotal = totalPrice + shipping
+
+  useEffect(() => {
+    setHydrated(true)
+  }, [])
 
   const { register, handleSubmit, setValue, watch, formState: { errors } } = useForm<OrderFormData>({
     resolver: zodResolver(orderSchema),
@@ -40,6 +61,9 @@ export default function CheckoutPage() {
   })
 
   const selectedPaymentMethod = watch('payment_method') ?? 'cod'
+  const codUpfrontAmount = selectedPaymentMethod === 'cod' ? calculateCodUpfront(totalPrice) : 0
+  const grandTotal = baseTotal + codUpfrontAmount
+  const codRemainingAmount = baseTotal
 
   useEffect(() => {
     const supabase = createClient()
@@ -78,15 +102,22 @@ export default function CheckoutPage() {
     else if (p === 'invalid') toast.error('Payment response could not be verified. If money was debited, contact support.')
   }, [])
 
-  if (items.length === 0 && !confirmedOrder) {
-    router.push('/cart')
+  useEffect(() => {
+    if (hydrated && checkoutItems.length === 0 && !confirmedOrder) {
+      router.replace('/cart')
+    }
+  }, [hydrated, checkoutItems.length, confirmedOrder, router])
+
+  if (!hydrated || (checkoutItems.length === 0 && !confirmedOrder)) {
     return null
   }
 
-  const onSubmit = async (data: OrderFormData) => {
+  const executeOrder = async (data: OrderFormData, overridePaymentMethod?: 'cod' | 'online') => {
+    const paymentMethod = overridePaymentMethod || data.payment_method
     setLoading(true)
     try {
-      const orderItems = items.map((item) => ({
+      setCheckoutMode(isBuyNow ? 'buy_now' : 'cart')
+      const orderItems = checkoutItems.map((item) => ({
         product_id: item.product.id,
         variant_id: item.variant?.id || null,
         quantity: item.quantity,
@@ -101,14 +132,18 @@ export default function CheckoutPage() {
           items: orderItems,
           coupon_code: data.coupon_code,
           customer_notes: data.customer_notes,
-          payment_method: data.payment_method,
+          payment_method: paymentMethod,
         }),
       })
 
       const result = await response.json()
       if (!response.ok) throw new Error(result.error || 'Failed to place order')
 
-      if (data.payment_method === 'online') {
+      const requiresPayu =
+        paymentMethod === 'online' ||
+        (paymentMethod === 'cod' && Number(result.order?.cod_upfront_amount ?? codUpfrontAmount) > 0)
+
+      if (requiresPayu) {
         const payRes = await fetch('/api/payment', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -132,23 +167,33 @@ export default function CheckoutPage() {
         return
       }
 
-      const itemsSnapshot = [...items]
-      clearCart()
+      const itemsSnapshot = [...checkoutItems]
+      completeCheckout()
+      setShowCodModal(false)
       setConfirmedOrder({
         orderNumber: result.order_number,
         orderId: result.order_id,
-        totalAmount: grandTotal,
+        totalAmount: Number(result.order?.total_amount ?? baseTotal),
         shippingAddress: data.shipping_address,
         items: itemsSnapshot,
-        paymentMethod: data.payment_method,
+        paymentMethod,
       })
-      toast.success('Order placed successfully! 🎉', { duration: 6000 })
+      toast.success('Order placed successfully!', { duration: 6000 })
       window.scrollTo({ top: 0, behavior: 'smooth' })
     } catch (err: any) {
       toast.error(err.message || 'Failed to place order')
     } finally {
       setLoading(false)
     }
+  }
+
+  const onSubmit = async (data: OrderFormData) => {
+    if (data.payment_method === 'cod' && codUpfrontCharge > 0 && calculateCodUpfront(totalPrice) > 0) {
+      setPendingFormData(data)
+      setShowCodModal(true)
+      return
+    }
+    await executeOrder(data)
   }
 
   if (confirmedOrder) {
@@ -362,10 +407,24 @@ export default function CheckoutPage() {
             {/* Order Summary */}
             <div>
               <div className="bg-white rounded-2xl p-6 shadow-card sticky top-24">
-                <h2 className="font-heading font-bold text-xl text-gray-900 mb-5">Order Summary</h2>
+                <div className="flex items-center justify-between mb-5">
+                  <h2 className="font-heading font-bold text-xl text-gray-900">Order Summary</h2>
+                  {isBuyNow && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-red-50 text-[#B91C1C] border border-red-200">
+                      <Zap className="w-3 h-3" />
+                      Express Buy Now
+                    </span>
+                  )}
+                </div>
+
+                {isBuyNow && items.length > 0 && (
+                  <p className="text-xs text-gray-500 bg-gray-50 rounded-xl px-3 py-2 mb-4 border border-gray-100">
+                    Checking out this item only. Your {items.length} cart {items.length === 1 ? 'item' : 'items'} will remain saved.
+                  </p>
+                )}
 
                 <div className="space-y-3 mb-5 max-h-64 overflow-y-auto pr-1">
-                  {items.map((item) => (
+                  {checkoutItems.map((item) => (
                     <div key={item.id} className="flex items-center gap-3">
                       <div className="w-12 h-12 rounded-lg overflow-hidden flex-shrink-0 bg-gray-50 relative">
                         {item.product.thumbnail_url ? (
@@ -392,17 +451,87 @@ export default function CheckoutPage() {
                 <div className="divider-gold mb-4" />
                 <div className="flex justify-between font-bold text-lg mb-6">
                   <span>Total</span>
-                  <span className="text-brand-red">{formatPrice(grandTotal)}</span>
+                  <span className="text-brand-red">{formatPrice(baseTotal)}</span>
                 </div>
 
                 <Button type="submit" variant="primary" size="lg" fullWidth loading={loading} id="place-order-btn">
-                  {loading ? 'Placing Order...' : 'Place Order'}
+                  {loading
+                    ? 'Processing...'
+                    : `Order Now • ${formatPrice(baseTotal)}`}
                 </Button>
               </div>
             </div>
           </div>
         </form>
+
+        {/* COD Upfront Charge Confirmation Modal */}
+        <Modal
+          isOpen={showCodModal}
+          onClose={() => {
+            if (!loading) setShowCodModal(false)
+          }}
+          title="Cash on Delivery — Upfront Charge"
+          size="md"
+        >
+          <div className="p-6 space-y-5">
+            <div className="flex items-start gap-3 p-3.5 rounded-xl bg-amber-50 border border-amber-200/80">
+              <Truck className="w-5 h-5 text-amber-700 flex-shrink-0 mt-0.5" />
+              <p className="text-xs text-amber-900 leading-relaxed">
+                Cash on Delivery orders require an extra upfront COD charge of{' '}
+                <span className="font-bold">{formatPrice(codUpfrontAmount)}</span> payable online now to confirm your order.
+              </p>
+            </div>
+
+            <div className="bg-gray-50 rounded-xl p-4 space-y-2.5 text-sm border border-gray-100">
+              <div className="flex justify-between text-gray-600">
+                <span>Order Amount (Pay on Delivery)</span>
+                <span className="font-semibold text-gray-900">{formatPrice(baseTotal)}</span>
+              </div>
+              <div className="flex justify-between text-gray-600">
+                <span>COD Upfront Charge (Pay Now)</span>
+                <span className="font-bold text-brand-red">+{formatPrice(codUpfrontAmount)}</span>
+              </div>
+              <div className="border-t border-gray-200 pt-2.5 flex justify-between font-bold text-base text-gray-900">
+                <span>Total (₹{codUpfrontAmount} Now + ₹{baseTotal} COD)</span>
+                <span className="text-brand-red">{formatPrice(grandTotal)}</span>
+              </div>
+            </div>
+
+            <div className="space-y-2.5 pt-1">
+              <Button
+                type="button"
+                variant="primary"
+                size="lg"
+                fullWidth
+                loading={loading}
+                onClick={() => pendingFormData && executeOrder(pendingFormData, 'cod')}
+              >
+                <ShieldCheck className="w-4 h-4" />
+                Pay {formatPrice(codUpfrontAmount)} Now & Confirm COD
+              </Button>
+
+              <Button
+                type="button"
+                variant="outline"
+                size="md"
+                fullWidth
+                disabled={loading}
+                onClick={() => pendingFormData && executeOrder(pendingFormData, 'online')}
+              >
+                Pay Full {formatPrice(baseTotal)} Online (Save {formatPrice(codUpfrontAmount)})
+              </Button>
+            </div>
+          </div>
+        </Modal>
       </div>
     </div>
+  )
+}
+
+export default function CheckoutPage() {
+  return (
+    <Suspense fallback={null}>
+      <CheckoutPageContent />
+    </Suspense>
   )
 }

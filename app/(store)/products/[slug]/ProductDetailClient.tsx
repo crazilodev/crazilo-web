@@ -5,7 +5,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
-  ShoppingCart, Heart, Star, ChevronRight, Leaf, Flame,
+  ShoppingCart, ShoppingBag, Heart, Star, ChevronRight, Leaf, Flame,
   Shield, Truck, Package, Minus, Plus, Share2
 } from 'lucide-react'
 import { Product, ProductVariant, Review } from '@/types'
@@ -30,7 +30,7 @@ export default function ProductDetailClient({ product, relatedProducts, reviews 
   )
   const [quantity, setQuantity] = useState(1)
   const [activeTab, setActiveTab] = useState<'description' | 'nutrition' | 'reviews'>('description')
-  const { addToCart } = useCart()
+  const { addToCart, buyNowProduct } = useCart()
   const { hasItem, toggle } = useWishlist()
   
   const [mounted, setMounted] = useState(false)
@@ -73,6 +73,10 @@ export default function ProductDetailClient({ product, relatedProducts, reviews 
 
   const handleAddToCart = () => {
     addToCart(product, selectedVariant || undefined, quantity)
+  }
+
+  const handleBuyNow = () => {
+    buyNowProduct(product, selectedVariant || undefined, quantity)
   }
 
   const handleShare = async () => {
@@ -270,9 +274,9 @@ export default function ProductDetailClient({ product, relatedProducts, reviews 
                 <Button
                   onClick={handleAddToCart}
                   disabled={!inStock}
-                  variant="primary"
+                  variant="outline"
                   size="lg"
-                  className="flex-1 h-10 sm:h-11 text-xs sm:text-sm font-bold"
+                  className="flex-1 h-10 sm:h-11 text-xs sm:text-sm font-bold border-2 border-[#7F1D1D] text-[#7F1D1D] hover:bg-[#FFF8F0]"
                   id="product-add-to-cart-btn"
                 >
                   <ShoppingCart className="w-4 h-4 sm:w-5 sm:h-5" />
@@ -303,6 +307,21 @@ export default function ProductDetailClient({ product, relatedProducts, reviews 
                 </button>
               </div>
             </div>
+
+            {/* Buy Now CTA */}
+            {inStock && (
+              <Button
+                onClick={handleBuyNow}
+                variant="primary"
+                size="lg"
+                fullWidth
+                className="h-11 sm:h-12 text-xs sm:text-sm font-black uppercase tracking-wider shadow-md"
+                id="product-buy-now-btn"
+              >
+                <ShoppingBag className="w-4 h-4 sm:w-5 sm:h-5" />
+                Buy Now — Express Checkout
+              </Button>
+            )}
 
             {/* Trust indicators */}
             <div className="grid grid-cols-3 gap-3 pt-2">
@@ -447,17 +466,30 @@ export default function ProductDetailClient({ product, relatedProducts, reviews 
               </div>
             </div>
 
-            {/* CTA Buy Action Button */}
-            <Button
-              onClick={handleAddToCart}
-              disabled={!inStock}
-              variant="primary"
-              size="md"
-              className="px-4 py-2 text-xs font-black tracking-wider uppercase h-10 flex items-center justify-center gap-1"
-            >
-              <ShoppingCart className="w-3.5 h-3.5" />
-              <span>{inStock ? 'Add' : 'Out'}</span>
-            </Button>
+            {/* CTA Buy Action Buttons */}
+            <div className="flex items-center gap-2 flex-shrink-0">
+              <Button
+                onClick={handleAddToCart}
+                disabled={!inStock}
+                variant="outline"
+                size="md"
+                className="px-3 py-2 text-xs font-black tracking-wider uppercase h-10 flex items-center justify-center gap-1 border-[#7F1D1D] text-[#7F1D1D]"
+              >
+                <ShoppingCart className="w-3.5 h-3.5" />
+                <span>{inStock ? 'Add' : 'Out'}</span>
+              </Button>
+              {inStock && (
+                <Button
+                  onClick={handleBuyNow}
+                  variant="primary"
+                  size="md"
+                  className="px-3.5 py-2 text-xs font-black tracking-wider uppercase h-10 flex items-center justify-center gap-1"
+                >
+                  <ShoppingBag className="w-3.5 h-3.5" />
+                  <span>Buy</span>
+                </Button>
+              )}
+            </div>
           </motion.div>
         )}
       </AnimatePresence>

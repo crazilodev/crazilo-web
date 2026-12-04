@@ -17,7 +17,6 @@ import {
   Clock,
   Coins,
   Shield,
-  FileText,
   Share2,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -31,6 +30,7 @@ interface SiteSettingsForm {
   footer_description: string
   free_shipping_threshold: number
   shipping_fee: number
+  cod_upfront_charge: number
   currency_code: string
   instagram_url: string
   facebook_url: string
@@ -56,6 +56,7 @@ export default function AdminSettingsPage() {
       store_name: 'Crazilo',
       free_shipping_threshold: 599,
       shipping_fee: 50,
+      cod_upfront_charge: 0,
       currency_code: 'INR',
     },
   })
@@ -75,6 +76,7 @@ export default function AdminSettingsPage() {
           footer_description: data.footer_description || '',
           free_shipping_threshold: Number(data.free_shipping_threshold),
           shipping_fee: Number((data as any).shipping_fee ?? 50),
+          cod_upfront_charge: Number((data as any).cod_upfront_charge ?? 0),
           currency_code: data.currency_code,
           instagram_url: data.instagram_url || '',
           facebook_url: data.facebook_url || '',
@@ -104,6 +106,7 @@ export default function AdminSettingsPage() {
         ...formData,
         free_shipping_threshold: Number(formData.free_shipping_threshold),
         shipping_fee: Number(formData.shipping_fee),
+        cod_upfront_charge: Number(formData.cod_upfront_charge || 0),
       }
       const result = await updateSiteSettingsAction(payload)
       if (!result.success) {
@@ -235,10 +238,10 @@ export default function AdminSettingsPage() {
               <Coins className="w-5 h-5 text-brand-red" />
               <h2 className="font-heading text-lg font-black text-gray-900">E-Commerce Configuration</h2>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div>
-                <label htmlFor="free_shipping_threshold" className="block text-xs font-bold text-gray-700 mb-1.5 uppercase tracking-wider">
-                  Free Shipping Threshold (₹) *
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-start">
+              <div className="min-w-0">
+                <label htmlFor="free_shipping_threshold" className="block text-[11px] font-bold text-gray-700 mb-1.5 uppercase tracking-wide whitespace-nowrap truncate" title="Free Shipping Threshold (₹)">
+                  Free Shipping (₹) *
                 </label>
                 <Input
                   id="free_shipping_threshold"
@@ -251,10 +254,13 @@ export default function AdminSettingsPage() {
                   })}
                   error={errors.free_shipping_threshold?.message}
                 />
+                <p className="text-[11px] text-gray-400 mt-1">
+                  Minimum order for free shipping.
+                </p>
               </div>
-              <div>
-                <label htmlFor="shipping_fee" className="block text-xs font-bold text-gray-700 mb-1.5 uppercase tracking-wider">
-                  Standard Shipping Fee (₹) *
+              <div className="min-w-0">
+                <label htmlFor="shipping_fee" className="block text-[11px] font-bold text-gray-700 mb-1.5 uppercase tracking-wide whitespace-nowrap truncate" title="Standard Shipping Fee (₹)">
+                  Shipping Fee (₹) *
                 </label>
                 <Input
                   id="shipping_fee"
@@ -267,9 +273,30 @@ export default function AdminSettingsPage() {
                   })}
                   error={errors.shipping_fee?.message}
                 />
+                <p className="text-[11px] text-gray-400 mt-1">
+                  Applied below free shipping threshold.
+                </p>
               </div>
-              <div>
-                <label htmlFor="currency_code" className="block text-xs font-bold text-gray-700 mb-1.5 uppercase tracking-wider">
+              <div className="min-w-0">
+                <label htmlFor="cod_upfront_charge" className="block text-[11px] font-bold text-gray-700 mb-1.5 uppercase tracking-wide whitespace-nowrap truncate" title="COD Upfront Charge (₹)">
+                  COD Upfront (₹)
+                </label>
+                <Input
+                  id="cod_upfront_charge"
+                  type="number"
+                  placeholder="0"
+                  {...register('cod_upfront_charge', {
+                    valueAsNumber: true,
+                    min: { value: 0, message: 'COD upfront charge must be at least 0' },
+                  })}
+                  error={errors.cod_upfront_charge?.message}
+                />
+                <p className="text-[11px] text-gray-400 mt-1">
+                  Extra COD fee paid online via PayU (0 = off).
+                </p>
+              </div>
+              <div className="min-w-0">
+                <label htmlFor="currency_code" className="block text-[11px] font-bold text-gray-700 mb-1.5 uppercase tracking-wide whitespace-nowrap truncate" title="Currency Code">
                   Currency Code *
                 </label>
                 <Input
@@ -278,6 +305,9 @@ export default function AdminSettingsPage() {
                   {...register('currency_code', { required: 'Currency code is required' })}
                   error={errors.currency_code?.message}
                 />
+                <p className="text-[11px] text-gray-400 mt-1">
+                  3-letter ISO code (e.g. INR).
+                </p>
               </div>
             </div>
           </div>
@@ -331,60 +361,6 @@ export default function AdminSettingsPage() {
                   placeholder="https://youtube.com/crazilo"
                   {...register('youtube_url')}
                   error={errors.youtube_url?.message}
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Section 5: Store policies */}
-          <div className="bg-white border border-gray-100 rounded-2xl p-6 shadow-sm space-y-4">
-            <div className="flex items-center gap-2 border-b border-gray-50 pb-3">
-              <FileText className="w-5 h-5 text-brand-red" />
-              <h2 className="font-heading text-lg font-black text-gray-900">Legal & Resource Links</h2>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label htmlFor="privacy_policy_url" className="block text-xs font-bold text-gray-700 mb-1.5 uppercase tracking-wider">
-                  Privacy Policy Href
-                </label>
-                <Input
-                  id="privacy_policy_url"
-                  placeholder="/privacy-policy"
-                  {...register('privacy_policy_url')}
-                  error={errors.privacy_policy_url?.message}
-                />
-              </div>
-              <div>
-                <label htmlFor="terms_url" className="block text-xs font-bold text-gray-700 mb-1.5 uppercase tracking-wider">
-                  Terms of Service Href
-                </label>
-                <Input
-                  id="terms_url"
-                  placeholder="/terms-of-service"
-                  {...register('terms_url')}
-                  error={errors.terms_url?.message}
-                />
-              </div>
-              <div>
-                <label htmlFor="returns_policy_url" className="block text-xs font-bold text-gray-700 mb-1.5 uppercase tracking-wider">
-                  Returns Policy Href
-                </label>
-                <Input
-                  id="returns_policy_url"
-                  placeholder="/returns-policy"
-                  {...register('returns_policy_url')}
-                  error={errors.returns_policy_url?.message}
-                />
-              </div>
-              <div>
-                <label htmlFor="faqs_url" className="block text-xs font-bold text-gray-700 mb-1.5 uppercase tracking-wider">
-                  FAQs Href
-                </label>
-                <Input
-                  id="faqs_url"
-                  placeholder="/faqs"
-                  {...register('faqs_url')}
-                  error={errors.faqs_url?.message}
                 />
               </div>
             </div>
