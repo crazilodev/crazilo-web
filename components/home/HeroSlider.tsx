@@ -1,9 +1,9 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion } from 'framer-motion'
 import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react'
 import type { Banner, HomeHighlight } from '@/types'
 
@@ -12,15 +12,25 @@ interface HeroSliderProps {
   highlights: HomeHighlight[]
 }
 
-function HeroSlideItem({ banner }: { banner: Banner }) {
+function HeroSlideItem({
+  banner,
+  isFirst,
+}: {
+  banner: Banner
+  isFirst: boolean
+}) {
   const bgColors = (banner.bg_color || '').split(';')
+  const slideBgColor = bgColors[0] || '#FAF9F6'
   const btnBgColor = bgColors[1] || '#B91C1C'
 
   const textColors = (banner.text_color || '').split(';')
   const btnTextColor = textColors[1] || '#FFFFFF'
 
   return (
-    <>
+    <div
+      className="relative w-full h-full"
+      style={{ backgroundColor: slideBgColor }}
+    >
       {/* Banner Background Image */}
       <Link
         href={banner.cta_link || '/products'}
@@ -34,7 +44,8 @@ function HeroSlideItem({ banner }: { banner: Banner }) {
                 alt={banner.title || 'Hero Banner'}
                 fill
                 className="object-cover object-center"
-                priority
+                priority={isFirst}
+                loading="eager"
                 sizes="100vw"
               />
             </div>
@@ -44,7 +55,8 @@ function HeroSlideItem({ banner }: { banner: Banner }) {
                 alt={banner.title || 'Hero Banner'}
                 fill
                 className="object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.01]"
-                priority
+                priority={isFirst}
+                loading="eager"
                 sizes="100vw"
               />
             </div>
@@ -55,7 +67,8 @@ function HeroSlideItem({ banner }: { banner: Banner }) {
             alt={banner.title || 'Hero Banner'}
             fill
             className="object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.01]"
-            priority
+            priority={isFirst}
+            loading="eager"
             sizes="100vw"
           />
         )}
@@ -75,61 +88,62 @@ function HeroSlideItem({ banner }: { banner: Banner }) {
           <ArrowRight className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 flex-shrink-0" />
         </Link>
       </div>
-    </>
+    </div>
   )
 }
 
 export default function HeroSlider({ banners, highlights }: HeroSliderProps) {
-  const [activeIndex, setActiveIndex] = useState(0)
-  const [direction, setDirection] = useState(1)
+  const [slideState, setSlideState] = useState<{
+    activeIndex: number
+    prevIndex: number | null
+    direction: number
+  }>({
+    activeIndex: 0,
+    prevIndex: null,
+    direction: 1,
+  })
 
-  // Preload all banner images so transitions are instant with zero white flicker
-  useEffect(() => {
-    if (!banners || banners.length === 0) return
-    banners.forEach((b) => {
-      if (b.image_url) {
-        const img = new window.Image()
-        img.src = b.image_url
-      }
-      if (b.mobile_image_url) {
-        const mImg = new window.Image()
-        mImg.src = b.mobile_image_url
-      }
-    })
-  }, [banners])
+  const { activeIndex, prevIndex, direction } = slideState
+
+  const goToSlide = useCallback(
+    (nextIndex: number, dir: number) => {
+      setSlideState((prev) => {
+        if (nextIndex === prev.activeIndex) return prev
+        return {
+          activeIndex: nextIndex,
+          prevIndex: prev.activeIndex,
+          direction: dir,
+        }
+      })
+    },
+    []
+  )
+
+  const handlePrev = useCallback(() => {
+    setSlideState((prev) => ({
+      activeIndex: (prev.activeIndex - 1 + banners.length) % banners.length,
+      prevIndex: prev.activeIndex,
+      direction: -1,
+    }))
+  }, [banners.length])
+
+  const handleNext = useCallback(() => {
+    setSlideState((prev) => ({
+      activeIndex: (prev.activeIndex + 1) % banners.length,
+      prevIndex: prev.activeIndex,
+      direction: 1,
+    }))
+  }, [banners.length])
 
   useEffect(() => {
     if (banners.length <= 1) return
     const interval = setInterval(() => {
-      setDirection(1)
-      setActiveIndex((prev) => (prev + 1) % banners.length)
+      handleNext()
     }, 6000)
     return () => clearInterval(interval)
-  }, [banners.length])
+  }, [banners.length, handleNext])
 
   if (banners.length === 0) return null
-
-  const handlePrev = () => {
-    setDirection(-1)
-    setActiveIndex((prev) => (prev - 1 + banners.length) % banners.length)
-  }
-
-  const handleNext = () => {
-    setDirection(1)
-    setActiveIndex((prev) => (prev + 1) % banners.length)
-  }
-
-  const slideVariants = {
-    enter: (dir: number) => ({
-      x: dir >= 0 ? '100%' : '-100%',
-    }),
-    center: {
-      x: 0,
-    },
-    exit: (dir: number) => ({
-      x: dir >= 0 ? '-100%' : '100%',
-    }),
-  }
 
   return (
     <section className="relative w-full select-none bg-white sm:border-b sm:border-gray-100 px-3 pt-2 pb-1 sm:px-0 sm:pt-0 sm:pb-0">
@@ -138,34 +152,71 @@ export default function HeroSlider({ banners, highlights }: HeroSliderProps) {
         - Mobile: exact 358x200px rounded card presentation
         - Desktop: full-bleed high-definition presentation
       */}
-      <div className="relative w-full max-w-[358px] h-[200px] sm:h-auto sm:max-w-none sm:aspect-[1.9/1] md:aspect-[2.1/1] lg:aspect-[2.4/1] xl:aspect-[2.5/1] sm:min-h-[380px] md:min-h-[440px] lg:min-h-[500px] xl:min-h-[540px] mx-auto rounded-2xl sm:rounded-none overflow-hidden shadow-sm sm:shadow-none bg-[#121212]">
-        <AnimatePresence initial={false} custom={direction}>
-          <motion.div
-            key={activeIndex}
-            custom={direction}
-            variants={slideVariants}
-            initial="enter"
-            animate="center"
-            exit="exit"
-            transition={{
-              x: { type: 'tween', ease: [0.25, 1, 0.5, 1], duration: 0.65 },
-            }}
-            drag="x"
-            dragConstraints={{ left: 0, right: 0 }}
-            dragElastic={0.2}
-            onDragEnd={(e, info) => {
-              const swipeThreshold = 50
-              if (info.offset.x < -swipeThreshold) {
-                handleNext()
-              } else if (info.offset.x > swipeThreshold) {
-                handlePrev()
+      <div className="relative w-full max-w-[358px] h-[200px] sm:h-auto sm:max-w-none sm:aspect-[1.9/1] md:aspect-[2.1/1] lg:aspect-[2.4/1] xl:aspect-[2.5/1] sm:min-h-[380px] md:min-h-[440px] lg:min-h-[500px] xl:min-h-[540px] mx-auto rounded-2xl sm:rounded-none overflow-hidden shadow-sm sm:shadow-none bg-[#FAF9F6]">
+        {banners.map((banner, index) => {
+          const isActive = index === activeIndex
+          const isExiting = prevIndex !== null && index === prevIndex && !isActive
+
+          const animateProps = isActive
+            ? {
+                x:
+                  prevIndex === null
+                    ? '0%'
+                    : [direction >= 0 ? '100%' : '-100%', '0%'],
+                opacity: 1,
               }
-            }}
-            className="w-full h-full absolute inset-0 flex items-center"
-          >
-            <HeroSlideItem banner={banners[activeIndex]} />
-          </motion.div>
-        </AnimatePresence>
+            : isExiting
+              ? {
+                  x: ['0%', direction >= 0 ? '-100%' : '100%'],
+                  opacity: 1,
+                }
+              : {
+                  x: '100%',
+                  opacity: 0,
+                }
+
+          const transitionProps =
+            isActive || isExiting
+              ? {
+                  x: {
+                    type: 'tween' as const,
+                    ease: [0.25, 1, 0.5, 1] as const,
+                    duration: prevIndex === null ? 0 : 0.65,
+                  },
+                  opacity: { duration: 0 },
+                }
+              : { duration: 0 }
+
+          return (
+            <motion.div
+              key={banner.id || index}
+              initial={false}
+              animate={animateProps}
+              transition={transitionProps}
+              drag={isActive && banners.length > 1 ? 'x' : false}
+              dragConstraints={{ left: 0, right: 0 }}
+              dragElastic={0.2}
+              onDragEnd={(_, info) => {
+                const swipeThreshold = 50
+                if (info.offset.x < -swipeThreshold) {
+                  handleNext()
+                } else if (info.offset.x > swipeThreshold) {
+                  handlePrev()
+                }
+              }}
+              aria-hidden={!isActive}
+              className={`w-full h-full absolute inset-0 flex items-center ${
+                isActive
+                  ? 'z-10 pointer-events-auto'
+                  : isExiting
+                    ? 'z-[5] pointer-events-none'
+                    : 'z-0 pointer-events-none'
+              }`}
+            >
+              <HeroSlideItem banner={banner} isFirst={index === 0} />
+            </motion.div>
+          )
+        })}
 
         {/* Carousel Desktop Unified Controls Console Pill (Hidden on mobile) */}
         {banners.length > 1 && (
@@ -182,10 +233,7 @@ export default function HeroSlider({ banners, highlights }: HeroSliderProps) {
               {banners.map((_, index) => (
                 <button
                   key={index}
-                  onClick={() => {
-                    setDirection(index >= activeIndex ? 1 : -1)
-                    setActiveIndex(index)
-                  }}
+                  onClick={() => goToSlide(index, index >= activeIndex ? 1 : -1)}
                   className={`h-1.5 rounded-full transition-all duration-300 ${
                     activeIndex === index
                       ? 'bg-[#B91C1C] w-3.5'
@@ -213,10 +261,7 @@ export default function HeroSlider({ banners, highlights }: HeroSliderProps) {
           {banners.map((_, index) => (
             <button
               key={index}
-              onClick={() => {
-                setDirection(index >= activeIndex ? 1 : -1)
-                setActiveIndex(index)
-              }}
+              onClick={() => goToSlide(index, index >= activeIndex ? 1 : -1)}
               className={`h-1 rounded-full transition-all duration-300 ${
                 activeIndex === index
                   ? 'bg-[#B91C1C] w-4'
