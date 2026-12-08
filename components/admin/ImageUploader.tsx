@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { useDropzone } from 'react-dropzone'
 import { Upload, X, Loader2, Image as ImageIcon } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
@@ -23,6 +23,20 @@ export default function ImageUploader({
   maxFiles = 5,
 }: ImageUploaderProps) {
   const [uploading, setUploading] = useState(false)
+  const [removingUrl, setRemovingUrl] = useState<string | null>(null)
+  const sessionUploadedRef = useRef<Set<string>>(new Set())
+
+  const isCloudinaryUrl = (url: string) => {
+    try {
+      const parsed = new URL(url)
+      return (
+        parsed.hostname === 'res.cloudinary.com' ||
+        parsed.hostname.endsWith('.cloudinary.com')
+      )
+    } catch {
+      return false
+    }
+  }
 
   const uploadFile = async (file: File): Promise<string | null> => {
     const supabase = createClient()
@@ -57,7 +71,10 @@ export default function ImageUploader({
       const uploadedUrls: string[] = []
       for (const file of filesToUpload) {
         const url = await uploadFile(file)
-        if (url) uploadedUrls.push(url)
+        if (url) {
+          sessionUploadedRef.current.add(url)
+          uploadedUrls.push(url)
+        }
       }
 
       onImagesChange([...images, ...uploadedUrls])
@@ -76,7 +93,37 @@ export default function ImageUploader({
     disabled: uploading || images.length >= maxFiles,
   })
 
-  const removeImage = (index: number) => {
+  const removeImage = async (index: number) => {
+    const targetUrl = images[index]
+    if (!targetUrl) return
+
+    // If this image was uploaded in the current unsaved session to Cloudinary,
+    // delete it immediately so it doesn't become an orphaned asset.
+    // Already-saved DB images are cleaned up server-side once the form is saved,
+    // so cancelling an edit will never break existing images.
+    if (
+      sessionUploadedRef.current.has(targetUrl) &&
+      isCloudinaryUrl(targetUrl)
+    ) {
+      setRemovingUrl(targetUrl)
+      try {
+        const res = await fetch('/api/upload', {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url: targetUrl }),
+        })
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}))
+          console.error('[ImageUploader] Cloudinary delete failed:', data)
+        }
+      } catch (err) {
+        console.error('[ImageUploader] Cloudinary delete request error:', err)
+      } finally {
+        sessionUploadedRef.current.delete(targetUrl)
+        setRemovingUrl(null)
+      }
+    }
+
     onImagesChange(images.filter((_, i) => i !== index))
   }
 
@@ -128,10 +175,15 @@ export default function ImageUploader({
               )}
               <button
                 type="button"
+                disabled={removingUrl === url}
                 onClick={() => removeImage(index)}
-                className="absolute top-1.5 right-1.5 w-6 h-6 bg-red-500 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity text-xs hover:bg-red-600"
+                className="absolute top-1.5 right-1.5 w-6 h-6 bg-red-500 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity text-xs hover:bg-red-600 disabled:opacity-100"
               >
-                <X className="w-3 h-3" />
+                {removingUrl === url ? (
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                ) : (
+                  <X className="w-3 h-3" />
+                )}
               </button>
             </div>
           ))}

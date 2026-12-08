@@ -2,6 +2,7 @@
 
 import { requireAdmin } from '@/app/admin/actions'
 import { categorySchema, CategoryFormData } from '@/lib/validations/categorySchema'
+import { deleteMultipleFromCloudinary } from '@/lib/cloudinary/server'
 import { revalidatePath } from 'next/cache'
 
 /**
@@ -103,10 +104,10 @@ export async function updateCategoryAction(id: string, data: CategoryFormData) {
       return { success: false, error: 'Another category with this URL slug already exists.' }
     }
 
-    // Retrieve current category state to check for children
+    // Retrieve current category state to check for children and old image cleanup
     const { data: currentCat } = await supabase
       .from('categories')
-      .select('parent_id')
+      .select('parent_id, image_url')
       .eq('id', id)
       .single()
 
@@ -154,6 +155,10 @@ export async function updateCategoryAction(id: string, data: CategoryFormData) {
       return { success: false, error: error.message }
     }
 
+    if (currentCat?.image_url && currentCat.image_url !== payload.image_url) {
+      await deleteMultipleFromCloudinary([currentCat.image_url])
+    }
+
     revalidatePath('/admin/categories')
     return { success: true }
   } catch (err: any) {
@@ -169,6 +174,12 @@ export async function deleteCategoryAction(id: string) {
       return { success: false, error: 'Category ID is required' }
     }
 
+    const { data: existingCategory } = await supabase
+      .from('categories')
+      .select('image_url')
+      .eq('id', id)
+      .maybeSingle()
+
     const { error } = await supabase
       .from('categories')
       .delete()
@@ -183,6 +194,10 @@ export async function deleteCategoryAction(id: string) {
         }
       }
       return { success: false, error: error.message }
+    }
+
+    if (existingCategory?.image_url) {
+      await deleteMultipleFromCloudinary([existingCategory.image_url])
     }
 
     revalidatePath('/admin/categories')

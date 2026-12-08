@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { requireAdmin } from '@/app/admin/actions'
+import { deleteMultipleFromCloudinary } from '@/lib/cloudinary/server'
 import { z } from 'zod'
 
 const bannerSchema = z.object({
@@ -71,6 +72,12 @@ export async function updateBannerAction(payload: any) {
       return { success: false, error: 'Banner ID is required for updates' }
     }
 
+    const { data: existingBanner } = await supabase
+      .from('banners')
+      .select('image_url, mobile_image_url')
+      .eq('id', parsed.id)
+      .maybeSingle()
+
     const { error } = await supabase
       .from('banners')
       .update({
@@ -96,6 +103,20 @@ export async function updateBannerAction(payload: any) {
       return { success: false, error: error.message }
     }
 
+    if (existingBanner) {
+      const nextUrls = new Set(
+        [parsed.image_url, parsed.mobile_image_url || null].filter(Boolean)
+      )
+      const removedUrls = [
+        existingBanner.image_url,
+        existingBanner.mobile_image_url,
+      ].filter((url): url is string => Boolean(url && !nextUrls.has(url)))
+
+      if (removedUrls.length > 0) {
+        await deleteMultipleFromCloudinary(removedUrls)
+      }
+    }
+
     revalidatePath('/')
     revalidatePath('/admin/banners')
     return { success: true }
@@ -115,6 +136,12 @@ export async function deleteBannerAction(id: string) {
       return { success: false, error: 'Valid banner ID is required' }
     }
 
+    const { data: existingBanner } = await supabase
+      .from('banners')
+      .select('image_url, mobile_image_url')
+      .eq('id', id)
+      .maybeSingle()
+
     const { error } = await supabase
       .from('banners')
       .delete()
@@ -122,6 +149,13 @@ export async function deleteBannerAction(id: string) {
 
     if (error) {
       return { success: false, error: error.message }
+    }
+
+    if (existingBanner) {
+      await deleteMultipleFromCloudinary([
+        existingBanner.image_url,
+        existingBanner.mobile_image_url,
+      ])
     }
 
     revalidatePath('/')

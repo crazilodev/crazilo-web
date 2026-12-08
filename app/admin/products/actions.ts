@@ -2,6 +2,7 @@
 
 import { requireAdmin } from '@/app/admin/actions'
 import { productSchema, ProductFormData } from '@/lib/validations/productSchema'
+import { deleteMultipleFromCloudinary } from '@/lib/cloudinary/server'
 import { revalidatePath } from 'next/cache'
 
 interface VariantPayload {
@@ -189,6 +190,12 @@ export async function updateProductAction(
     }
 
     // 3. Update Product
+    const { data: existingProduct } = await supabase
+      .from('products')
+      .select('images, thumbnail_url')
+      .eq('id', productId)
+      .maybeSingle()
+
     // Delete stock_quantity from payload to prevent manual overwrites of existing stock
     delete (productPayload as any).stock_quantity
 
@@ -199,6 +206,25 @@ export async function updateProductAction(
 
     if (productUpdateError) {
       return { success: false, error: productUpdateError.message }
+    }
+
+    if (existingProduct) {
+      const nextUrls = new Set(
+        [
+          ...(Array.isArray(productPayload.images) ? productPayload.images : []),
+          productPayload.thumbnail_url,
+        ].filter((u): u is string => Boolean(u))
+      )
+      const oldUrls = [
+        ...(Array.isArray(existingProduct.images) ? existingProduct.images : []),
+        existingProduct.thumbnail_url,
+      ]
+      const removedUrls = oldUrls.filter(
+        (url): url is string => Boolean(url && !nextUrls.has(url))
+      )
+      if (removedUrls.length > 0) {
+        await deleteMultipleFromCloudinary(removedUrls)
+      }
     }
 
     // 4. Sync Variants (Insert new, update edited, delete removed)
@@ -299,6 +325,12 @@ export async function deleteProductAction(productId: string) {
       return { success: false, error: 'Product ID is required' }
     }
 
+    const { data: existingProduct } = await supabase
+      .from('products')
+      .select('images, thumbnail_url')
+      .eq('id', productId)
+      .maybeSingle()
+
     const { error } = await supabase
       .from('products')
       .delete()
@@ -313,6 +345,13 @@ export async function deleteProductAction(productId: string) {
         }
       }
       return { success: false, error: error.message }
+    }
+
+    if (existingProduct) {
+      await deleteMultipleFromCloudinary([
+        ...(Array.isArray(existingProduct.images) ? existingProduct.images : []),
+        existingProduct.thumbnail_url,
+      ])
     }
 
     revalidatePath('/admin/products')
