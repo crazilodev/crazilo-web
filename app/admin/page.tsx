@@ -10,7 +10,6 @@ import {
   AlertTriangle,
   ArrowRight,
   PlusCircle,
-  Sparkles,
   MessageSquare,
   Eye,
   EyeOff,
@@ -429,7 +428,6 @@ export default function AdminDashboard() {
           {/* Top Selling Products */}
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5">
             <div className="flex items-center gap-2 mb-4 pb-3 border-b border-gray-50">
-              <Sparkles className="w-4 h-4 text-brand-gold" />
               <h2 className="font-heading font-bold text-base text-gray-900">
                 Top Selling Products
               </h2>

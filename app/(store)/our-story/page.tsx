@@ -3,7 +3,7 @@ import Link from 'next/link'
 import Image from 'next/image'
 import type { Metadata } from 'next'
 import {
-  Sparkles, Leaf, ShieldCheck, Heart, Award,
+  Leaf, ShieldCheck, Heart, Award,
   ChevronRight, ArrowRight, Sun, CheckCircle2,
   Users, Sprout, Globe
 } from 'lucide-react'

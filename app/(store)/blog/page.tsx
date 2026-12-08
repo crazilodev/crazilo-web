@@ -5,7 +5,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import {
   Calendar, Clock, User, ArrowRight, Tag, BookOpen,
-  ChevronRight, Sparkles, CheckCircle2, X, Share2,
+  ChevronRight, CheckCircle2, X, Share2,
   Bookmark, Heart, ShoppingBag, Search
 } from 'lucide-react'
 import Button from '@/components/ui/Button'
@@ -427,7 +427,6 @@ export default function BlogPage() {
             <span className="font-semibold text-gray-900">Blog & Wellness Journal</span>
           </div>
           <div className="hidden sm:flex items-center gap-1.5 text-amber-700 font-medium">
-            <Sparkles className="w-3.5 h-3.5" />
             <span>Honest Nutrition • Farm Insights</span>
           </div>
         </div>
@@ -666,7 +665,6 @@ export default function BlogPage() {
               {/* Nutritional Highlights */}
               <div className="mt-8 p-5 rounded-2xl bg-gray-50 border border-gray-200">
                 <h4 className="text-xs font-black uppercase tracking-wider text-gray-800 mb-3 flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-amber-600" />
                   Key Nutritional Highlights
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">

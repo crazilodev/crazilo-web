@@ -9,7 +9,6 @@ import Modal from '@/components/ui/Modal'
 import Input from '@/components/ui/Input'
 import Button from '@/components/ui/Button'
 import { 
-  Sparkles, 
   Search, 
   Filter, 
   PlusCircle, 
@@ -74,7 +73,7 @@ const PRESET_ICONS = [
   { value: 'hero_100_natural', label: 'Leaf (Hero Slider)' },
   { value: 'hero_premium_quality', label: 'Shield Check (Hero Slider)' },
   { value: 'hero_freshly_packed', label: 'Package (Hero Slider)' },
-  { value: 'hero_no_preservatives', label: 'Sparkles (Hero Slider)' },
+  { value: 'hero_no_preservatives', label: 'Star (Hero Slider)' },
   { value: 'why_100_natural', label: 'Leaf (Why Choose Us)' },
   { value: 'why_premium_quality', label: 'Award (Why Choose Us)' },
   { value: 'why_fast_delivery', label: 'Truck (Why Choose Us)' },
@@ -281,7 +280,7 @@ export default function AdminHighlightsPage() {
         ) : highlights.length === 0 ? (
           <div className="p-8">
             <EmptyState
-              icon={Sparkles}
+              icon={Star}
               title="No highlights found"
               description="Configure brand highlight trust features to show them on the homepage sections."
             />
@@ -301,7 +300,7 @@ export default function AdminHighlightsPage() {
               </thead>
               <tbody className="divide-y divide-gray-150/40">
                 {highlights.map((h) => {
-                  const Icon = ICON_MAP[h.icon_key] || Sparkles
+                  const Icon = ICON_MAP[h.icon_key] || Star
                   const isHero = h.icon_key.startsWith('hero_')
 
                   return (

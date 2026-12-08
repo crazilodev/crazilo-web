@@ -3,7 +3,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { motion } from 'framer-motion'
-import { ArrowRight, Leaf, Sparkles, Zap, Heart } from 'lucide-react'
+import { ArrowRight, Leaf, Zap, Heart } from 'lucide-react'
 import type { HomeFeatureCard } from '@/types'
 
 interface FindYourSnackProps {
@@ -15,7 +15,7 @@ function getBadgeIcon(eyebrowText: string | null) {
   if (label.includes('Natural')) return Leaf
   if (label.includes('Festive') || label.includes('Heart')) return Heart
   if (label.includes('Protein')) return Zap
-  return Sparkles
+  return Leaf
 }
 
 function getSnackCardStyle(title: string) {

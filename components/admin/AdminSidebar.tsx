@@ -7,7 +7,7 @@ import Image from 'next/image'
 import {
   LayoutDashboard, Package, Tags, ShoppingBag, Image as ImageIcon,
   Ticket, LogOut, Menu, X, ChevronRight, ChevronDown, Megaphone,
-  Users, Star, LayoutGrid, Sparkles, Settings, Mail, AlertOctagon,
+  Users, Star, LayoutGrid, Award, Settings, Mail, AlertOctagon,
   MessageSquare
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
@@ -34,7 +34,7 @@ const navGroups = [
       { icon: Megaphone, label: 'Announcements', href: '/admin/announcements' },
       { icon: Star, label: 'Testimonials', href: '/admin/content/testimonials' },
       { icon: LayoutGrid, label: 'Feature Cards', href: '/admin/content/feature-cards' },
-      { icon: Sparkles, label: 'Highlights', href: '/admin/content/highlights' },
+      { icon: Award, label: 'Highlights', href: '/admin/content/highlights' },
     ],
   },
   {
