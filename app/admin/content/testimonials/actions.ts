@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { requireAdmin } from '@/app/admin/actions'
+import { deleteMultipleFromCloudinary } from '@/lib/cloudinary/server'
 import { z } from 'zod'
 
 const testimonialSchema = z.object({
@@ -61,6 +62,14 @@ export async function updateTestimonialAction(payload: any) {
       return { success: false, error: 'Testimonial ID is required for updates' }
     }
 
+    const { data: existingTestimonial } = await supabase
+      .from('testimonials')
+      .select('avatar_url')
+      .eq('id', parsed.id)
+      .maybeSingle()
+
+    const nextAvatarUrl = parsed.avatar_url || null
+
     const { error } = await supabase
       .from('testimonials')
       .update({
@@ -70,7 +79,7 @@ export async function updateTestimonialAction(payload: any) {
         text: parsed.text,
         product_name: parsed.product_name,
         avatar_initial: parsed.avatar_initial,
-        avatar_url: parsed.avatar_url || null,
+        avatar_url: nextAvatarUrl,
         display_order: parsed.display_order,
         is_active: parsed.is_active,
         updated_at: new Date().toISOString()
@@ -79,6 +88,13 @@ export async function updateTestimonialAction(payload: any) {
 
     if (error) {
       return { success: false, error: error.message }
+    }
+
+    if (
+      existingTestimonial?.avatar_url &&
+      existingTestimonial.avatar_url !== nextAvatarUrl
+    ) {
+      await deleteMultipleFromCloudinary([existingTestimonial.avatar_url])
     }
 
     revalidatePath('/')
@@ -100,6 +116,12 @@ export async function deleteTestimonialAction(id: string) {
       return { success: false, error: 'Testimonial ID is required' }
     }
 
+    const { data: existingTestimonial } = await supabase
+      .from('testimonials')
+      .select('avatar_url')
+      .eq('id', id)
+      .maybeSingle()
+
     const { error } = await supabase
       .from('testimonials')
       .delete()
@@ -107,6 +129,10 @@ export async function deleteTestimonialAction(id: string) {
 
     if (error) {
       return { success: false, error: error.message }
+    }
+
+    if (existingTestimonial?.avatar_url) {
+      await deleteMultipleFromCloudinary([existingTestimonial.avatar_url])
     }
 
     revalidatePath('/')

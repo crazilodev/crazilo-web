@@ -2,7 +2,7 @@
 
 import { useRef } from 'react'
 import Link from 'next/link'
-import { ArrowRight, ChevronLeft, ChevronRight, Leaf } from 'lucide-react'
+import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useBestSellers } from '@/lib/hooks/useProducts'
 import ProductCard from '@/components/products/ProductCard'
 import { Skeleton } from '@/components/ui/Skeleton'
@@ -27,12 +27,9 @@ export default function PopularPicks() {
         
         {/* Header */}
         <div className="flex items-center justify-between mb-8">
-          <div className="flex items-center gap-2">
-            <Leaf className="w-5 h-5 text-[#B91C1C]" />
-            <h2 className="font-heading text-xl sm:text-2xl font-black text-[#2B1B17] tracking-tight uppercase">
-              Popular Picks
-            </h2>
-          </div>
+          <h2 className="font-heading text-xl sm:text-2xl font-black text-[#2B1B17] tracking-tight uppercase">
+            Popular Picks
+          </h2>
 
           <div className="flex items-center gap-4">
             <Link
@@ -63,15 +60,15 @@ export default function PopularPicks() {
           </div>
         </div>
 
-        {/* Horizontal Carousel */}
+        {/* Mobile 2-Column Grid / Desktop Horizontal Carousel */}
         <div
           ref={scrollRef}
-          className="flex items-stretch gap-6 overflow-x-auto scrollbar-none pb-4 scroll-smooth snap-x snap-mandatory"
+          className="grid grid-cols-2 gap-3 sm:flex sm:items-stretch sm:gap-6 sm:overflow-x-auto sm:scrollbar-none sm:pb-4 sm:scroll-smooth sm:snap-x sm:snap-mandatory"
         >
           {loading ? (
-            Array.from({ length: 5 }).map((_, i) => (
-              <div key={i} className="flex-shrink-0 w-[260px] sm:w-[280px] bg-white rounded-2xl p-4 border border-gray-100 space-y-4">
-                <Skeleton className="w-full h-48 rounded-xl" />
+            Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="w-full sm:flex-shrink-0 sm:w-[280px] bg-white rounded-2xl p-3 sm:p-4 border border-gray-100 space-y-3 sm:space-y-4">
+                <Skeleton className="w-full h-40 sm:h-48 rounded-xl" />
                 <Skeleton className="w-2/3 h-4 rounded" />
                 <Skeleton className="w-1/2 h-4 rounded" />
                 <div className="flex gap-2">
@@ -84,7 +81,7 @@ export default function PopularPicks() {
             products.map((product, index) => (
               <div
                 key={product.id}
-                className="flex-shrink-0 w-[240px] sm:w-[260px] md:w-[280px] snap-start"
+                className="w-full sm:flex-shrink-0 sm:w-[260px] md:w-[280px] sm:snap-start"
               >
                 <ProductCard product={product} index={index} />
               </div>

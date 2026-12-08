@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { requireAdmin } from '@/app/admin/actions'
+import { deleteMultipleFromCloudinary } from '@/lib/cloudinary/server'
 import { z } from 'zod'
 
 const VALID_SECTION_KEYS = ['find_your_snack', 'featured_collections'] as const
@@ -67,6 +68,12 @@ export async function updateFeatureCardAction(payload: any) {
       return { success: false, error: 'Feature card ID is required for updates' }
     }
 
+    const { data: existingCard } = await supabase
+      .from('home_feature_cards')
+      .select('image_url')
+      .eq('id', parsed.id)
+      .maybeSingle()
+
     const { error } = await supabase
       .from('home_feature_cards')
       .update({
@@ -88,6 +95,10 @@ export async function updateFeatureCardAction(payload: any) {
       return { success: false, error: error.message }
     }
 
+    if (existingCard?.image_url && existingCard.image_url !== parsed.image_url) {
+      await deleteMultipleFromCloudinary([existingCard.image_url])
+    }
+
     revalidatePath('/')
     revalidatePath('/admin/content/feature-cards')
     return { success: true }
@@ -107,6 +118,12 @@ export async function deleteFeatureCardAction(id: string) {
       return { success: false, error: 'Valid feature card ID is required' }
     }
 
+    const { data: existingCard } = await supabase
+      .from('home_feature_cards')
+      .select('image_url')
+      .eq('id', id)
+      .maybeSingle()
+
     const { error } = await supabase
       .from('home_feature_cards')
       .delete()
@@ -114,6 +131,10 @@ export async function deleteFeatureCardAction(id: string) {
 
     if (error) {
       return { success: false, error: error.message }
+    }
+
+    if (existingCard?.image_url) {
+      await deleteMultipleFromCloudinary([existingCard.image_url])
     }
 
     revalidatePath('/')
